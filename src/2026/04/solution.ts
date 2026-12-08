@@ -19,40 +19,6 @@ export const parseBarcodes = (str: string) => {
   }
   return barcodes;
 };
-// I feel like there's probably a regex or something that could help here.
-// make a list of every possible instruction from count 2 to max lenght of the string
-// use regex to find the first match..
-
-// some times it's fun to do something dumb.. will it work though
-
-// const rainbow = "roygbv";
-// const barcodes = parseBarcodes(text);
-// const longestBarcodeLength = barcodes.reduce(
-//   (acc, cur) => Math.max(acc, cur.length),
-//   0,
-// );
-// function getPermutations(arr: string[]): string[][] {
-//   if (arr.length <= 1) return [arr];
-//   const result: string[][] = [];
-
-//   for (let i = 0; i < arr.length; i++) {
-//     const current = arr[i] as string;
-//     const remaining = [...arr.slice(0, i), ...arr.slice(i + 1)];
-//     const remainingPerms = getPermutations(remaining);
-
-//     for (const perm of remainingPerms) {
-//       result.push([current, ...perm]);
-//     }
-//   }
-//   return result;
-// }
-
-// const permutations = getPermutations(rainbow.split(""));
-// writeFileSync(join(__dirname, "./permutations.txt"), permutations.join("\n"));
-
-// This only write all the permutations using 7 digits.. to do from 2 to say 18 would be impossible..
-// Total lines: over 121.9 trillion lines not storable on disk or in memory
-// actual attempt ---
 
 export const getUniqueCharacters = (barcode: string) => [
   ...new Set(barcode.replaceAll("?", "")),
@@ -111,3 +77,11 @@ export const determineMinInstructionLength = (barcode: string) => {
   }
   return minInstructionLength;
 };
+
+const sumMinimumInstructions = (barcodes: string[]) =>
+  barcodes.reduce((acc, cur) => acc + determineMinInstructionLength(cur), 0);
+
+console.log(sumMinimumInstructions(parseBarcodes(text)));
+// part 2 - will it chug?
+// as one barcode
+console.log(sumMinimumInstructions([parseBarcodes(text).join("")]));
