@@ -46,9 +46,7 @@ const countIds = (ids: readonly number[]): Map<number, number> => {
 };
 
 const sortByCount = (counts: Map<number, number>): IdCount[] =>
-  [...counts].sort(
-    ([idA, countA], [idB, countB]) => countB - countA || idA - idB,
-  );
+  [...counts].sort(([_idA, countA], [_idB, countB]) => countB - countA);
 
 const productOfIds = (ids: readonly IdCount[]): number =>
   ids.reduce((product, [id]) => product * id, 1);
