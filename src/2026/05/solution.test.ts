@@ -12,7 +12,6 @@ import {
   part1,
   getAllPermutations,
 } from "./solution";
-import { get } from "http";
 
 describe("append", () => {
   it("changes display from 0 to 1", () => {

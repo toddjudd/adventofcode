@@ -149,25 +149,25 @@ export const part1 = (str: string) => {
 export const part2 = (str: string) => {
   const buttons = parseButtons(str);
   const queue = [0];
-  const set = new Set([0]);
+  const seen = new Set([0]);
   while (queue.length > 0) {
-    const node = queue.shift();
-    if (typeof node === "undefined") {
+    const display = queue.shift();
+    if (typeof display === "undefined") {
       throw new Error(
-        "reached an undefined node in the queue unable to process",
+        "reached an undefined display in the queue unable to process",
       );
     }
     for (const button of buttons) {
-      const result = pressButton(node, button, 4);
-      if (set.has(result)) {
+      const result = pressButton(display, button, 4);
+      if (seen.has(result)) {
         continue;
       }
-      set.add(result);
+      seen.add(result);
       queue.push(result);
     }
   }
 
-  const sum = [...set].reduce((acc, cur) => acc + cur, 0);
+  const sum = [...seen].reduce((acc, cur) => acc + cur, 0);
   return sum;
 };
 
