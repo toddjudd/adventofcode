@@ -14,7 +14,6 @@ describe("parseGraphInput", () => {
 describe("countCorners", () => {
   it("counts 4 corners in the grid", () => {
     const graph = parseGraphInput(exampleInput);
-    console.log(graph);
     expect(getCorners(graph)).toHaveLength(4);
   });
 });
