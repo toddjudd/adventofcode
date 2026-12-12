@@ -36,15 +36,13 @@ export type Location = {
 export const findMidpoint = (a: Coordinates, c: Coordinates) =>
   [(a[0] + c[0]) / 2, (a[1] + c[1]) / 2] as Coordinates;
 
-export const findFromMidpoint = (a: Coordinates, b: Coordinates) => [
-  2 * b[0] - a[0],
-  2 * b[1] - a[1],
-];
+export const findFromMidpoint = (a: Coordinates, b: Coordinates) =>
+  [2 * b[0] - a[0], 2 * b[1] - a[1]] as Coordinates;
 
 export const solveMidpoint = ([a, b, c]: (Coordinates | undefined)[]) => {
   if (a && c) return findMidpoint(a, c);
 
-  if ((a || c) && b) return findFromMidpoint(a ?? c!, b);
+  return findFromMidpoint(a ?? c!, b!);
 };
 
 export const translatePoint = (
@@ -131,10 +129,8 @@ export const parseInstruction = (input: string) => {
         } satisfies Relation;
 
         const r = relations.push(relation) - 1;
-        locations.set(node, {
-          position: undefined,
-          relations: [r],
-        });
+        location.relations.push(r);
+        locations.set(node, location);
 
         neighbor[1].relations.push(r);
 
@@ -162,10 +158,8 @@ export const parseInstruction = (input: string) => {
         } satisfies Relation;
 
         const r = relations.push(relation) - 1;
-        locations.set(node, {
-          position: undefined,
-          relations: [r],
-        });
+        location.relations.push(r);
+        locations.set(node, location);
         neighborA[1].relations.push(r);
 
         locations.set(neighborA[0], {
@@ -186,58 +180,167 @@ export const parseInstruction = (input: string) => {
   return [locations, relations] as const;
 };
 
-// export const dfs = (graph: Map<string, Instruction>, start: string) => {
-//   const results = new Map<string, Instruction>([]);
-//   const stack: [string, ready: boolean][] = [[start, false]];
+// Backward chaining: to solve a point, try each relation it belongs to and
+// recursively solve the other points in that relation. `visiting` breaks
+// cycles (X -> WJB -> X) now that relations can be walked in either direction.
+export const dfs = (
+  locations: Map<string, Location>,
+  relations: Relation[],
+  start: string,
+) => {
+  const results = new Map<string, Location>();
+  const visiting = new Set<string>();
 
-//   while (stack.length) {
-//     // Stack so LIFO
-//     const [node, ready] = stack.pop()!;
-//     if (results.has(node)) continue;
+  const solve = (node: string): Coordinates | undefined => {
+    const known = results.get(node)?.position;
+    if (known) return known;
 
-//     const instruction = graph.get(node);
-//     if (!instruction) throw new Error(`Unknown Instrution ${node}`);
+    const location = locations.get(node);
+    if (!location) throw new Error(`Unknown location ${node}`);
 
-//     if (!ready) {
-//       // FIRST time we see it: put it back, marked "ready",
-//       stack.push([node, true]);
-//       // THEN push its dependencies on top so they run first.
-//       for (const neighbor of instruction.neighbors) {
-//         stack.push([neighbor, false]);
-//       }
-//       continue;
-//     }
+    if (location.position) {
+      results.set(node, location);
+      return location.position;
+    }
 
-//     // SECOND time: everything it depends on is now in `results`.
-//     const deps = instruction.neighbors.map((n) => results.get(n)!);
-//     const position =
-//       instruction.position ??
-//       (instruction.midpoint
-//         ? findMidpoint(deps[0]?.position!, deps[1]?.position!)
-//         : translatePoint(
-//             instruction.translation?.[0]!,
-//             instruction.translation?.[1]!,
-//             deps[0]?.position!,
-//           ));
-//     results.set(node, { ...instruction, position });
-//   }
+    if (visiting.has(node)) return undefined;
+    visiting.add(node);
 
-//   return results;
-// };
+    let position: Coordinates | undefined;
+    for (const r of location.relations) {
+      const relation = relations[r];
+      if (!relation) throw new Error(`Relation ${r} does not exist`);
+      position = solveRelation(relation, node, solve);
+      if (position) break;
+    }
+
+    visiting.delete(node);
+    if (position) results.set(node, { ...location, position });
+    return position;
+  };
+
+  solve(start);
+  return results;
+};
+
+const solveRelation = (
+  relation: Relation,
+  node: string,
+  solve: (node: string) => Coordinates | undefined,
+): Coordinates | undefined => {
+  const points: (Coordinates | undefined)[] = [];
+  for (const point of relation.points) {
+    if (point === node) {
+      points.push(undefined);
+      continue;
+    }
+    const position = solve(point);
+    if (!position) return undefined;
+    points.push(position);
+  }
+
+  if (relation.type === "midpoint") return solveMidpoint(points);
+
+  // points = [destination, origin]; destination = origin + distance
+  const [dx, dy] = relation.distance;
+  const solvingDestination = relation.points[0] === node;
+  return translatePoint(
+    dx,
+    dy,
+    (solvingDestination ? points[1] : points[0])!,
+    solvingDestination,
+  );
+};
+
+export const solveLinear = (
+  locations: Map<string, Location>,
+  relations: Relation[],
+  target: string,
+): Coordinates | undefined => {
+  const fixed = locations.get(target)?.position;
+  if (fixed) return fixed;
+
+  const unknowns = [...locations.keys()].filter(
+    (name) => !locations.get(name)!.position,
+  );
+  const column = new Map(unknowns.map((name, i) => [name, i]));
+  const targetColumn = column.get(target);
+  if (targetColumn === undefined) return undefined;
+  const width = unknowns.length;
+
+  const solveAxis = (axis: 0 | 1) => {
+    const rows = relations.map((relation) => {
+      const terms: [string, number][] =
+        relation.type === "midpoint"
+          ? [
+              [relation.points[1], 2],
+              [relation.points[0], -1],
+              [relation.points[2], -1],
+            ]
+          : [
+              [relation.points[0], 1],
+              [relation.points[1], -1],
+            ];
+      const row = new Array<number>(width + 1).fill(0);
+      row[width] = relation.type === "midpoint" ? 0 : relation.distance[axis];
+      for (const [name, coefficient] of terms) {
+        const known = locations.get(name)?.position;
+        if (known) row[width] -= coefficient * known[axis];
+        else row[column.get(name)!]! += coefficient;
+      }
+      return row;
+    });
+
+    // Gauss-Jordan elimination to reduced row echelon form
+    const epsilon = 1e-9;
+    let rank = 0;
+    for (let col = 0; col < width && rank < rows.length; col++) {
+      let best = rank;
+      for (let i = rank + 1; i < rows.length; i++) {
+        if (Math.abs(rows[i]![col]!) > Math.abs(rows[best]![col]!)) best = i;
+      }
+      if (Math.abs(rows[best]![col]!) < epsilon) continue;
+      [rows[rank], rows[best]] = [rows[best]!, rows[rank]!];
+
+      const pivotRow = rows[rank]!;
+      const pivot = pivotRow[col]!;
+      for (let j = col; j <= width; j++) pivotRow[j]! /= pivot;
+
+      for (let i = 0; i < rows.length; i++) {
+        const row = rows[i]!;
+        const factor = row[col]!;
+        if (i === rank || Math.abs(factor) < epsilon) continue;
+        for (let j = col; j <= width; j++) row[j]! -= factor * pivotRow[j]!;
+      }
+      rank++;
+    }
+
+    // Target is determined only if its pivot row has no free variables left
+    const row = rows
+      .slice(0, rank)
+      .find((r) => Math.abs(r[targetColumn]! - 1) < epsilon);
+    if (!row) return undefined;
+    const dependsOnFree = row.some(
+      (value, j) =>
+        j < width && j !== targetColumn && Math.abs(value) > epsilon,
+    );
+    return dependsOnFree ? undefined : Math.round(row[width]!) || 0;
+  };
+
+  const x = solveAxis(0);
+  const y = solveAxis(1);
+  return x === undefined || y === undefined ? undefined : [x, y];
+};
 
 export const part1 = (
   locations: Map<string, Location>,
   relations: Relation[],
-) => {
-  // return dfs(graph, "SHOVEL").get("SHOVEL")?.position;
-};
+) => dfs(locations, relations, "SHOVEL").get("SHOVEL")?.position;
 
 export const part2 = (
   locations: Map<string, Location>,
   relations: Relation[],
-) => {
-  // return dfs(graph, "WJB").get("WJB")?.position;
-};
+) => solveLinear(locations, relations, "X");
 
 const isEntryPoint = resolve(process.argv[1] ?? "") === import.meta.filename;
 if (isEntryPoint) {

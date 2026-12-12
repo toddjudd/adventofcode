@@ -6,15 +6,14 @@ import {
   translatePoint,
   findLeafs,
   solveMidpoint,
-  // dfs,
+  dfs,
+  solveLinear,
 } from "./solution";
 import { exampleInput } from "./solution.mock";
 
-describe.only("parseInput", () => {
+describe("parseInput", () => {
   it("parses lines into instructions", () => {
     const [locations, relations] = parseInstruction(exampleInput);
-    console.log(locations);
-    console.log(relations);
     expect(locations).lengthOf(9);
     expect(relations).lengthOf(5);
   });
@@ -75,14 +74,34 @@ describe("translatePoint", () => {
   });
 });
 
-// describe("dfs", () => {
-//   const results = dfs(new Map(parseInstruction(exampleInput)), "SHOVEL");
-//   it("walks the graph", () => {
-//     expect(results).toHaveLength(7);
-//   });
-//   it("determines SHOVEL is at 10185,13797", () => {
-//     expect(results.get("SHOVEL")).toEqual(
-//       expect.objectContaining({ position: [10185, 13797] }),
-//     );
-//   });
-// });
+describe("dfs", () => {
+  it("walks the graph", () => {
+    const [locations, relations] = parseInstruction(exampleInput);
+    const results = dfs(locations, relations, "SHOVEL");
+    expect(results).toHaveLength(7);
+  });
+  it("determines SHOVEL is at 10185,13797", () => {
+    const [locations, relations] = parseInstruction(exampleInput);
+    const results = dfs(locations, relations, "SHOVEL");
+    expect(results.get("SHOVEL")).toEqual(
+      expect.objectContaining({ position: [10185, 13797] }),
+    );
+  });
+});
+
+describe("solveLinear", () => {
+  it("matches dfs on the example", () => {
+    const [locations, relations] = parseInstruction(exampleInput);
+    expect(solveLinear(locations, relations, "SHOVEL")).toStrictEqual([
+      10185, 13797,
+    ]);
+  });
+  it("solves a point only fixed by relations together", () => {
+    // M = (A + X) / 2 and M = X + (1, 0)  =>  X = (-2, 0)
+    const [locations, relations] = parseInstruction(
+      "A is at 0,0\nM is between A and X\nM is +1,+0 from X",
+    );
+    expect(dfs(locations, relations, "X").get("X")).toBeUndefined();
+    expect(solveLinear(locations, relations, "X")).toStrictEqual([-2, 0]);
+  });
+});
